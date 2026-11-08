@@ -1,0 +1,10 @@
+aws-signing-test-suite/v4/ is copied unmodified from the AWS SigV4 test suite in awslabs/aws-c-auth:
+https://github.com/awslabs/aws-c-auth/tree/3281f8692e6fd10562c4585a4dded5c16b322698/tests/aws-signing-test-suite/v4
+Licensed under the Apache License 2.0 (https://github.com/awslabs/aws-c-auth/blob/main/LICENSE).
+
+Only the files the header-signing test reads are copied (context.json, request.txt,
+header-canonical-request.txt, header-string-to-sign.txt, header-signature.txt).
+Six cases are left out because they test path normalisation ("/./", "/../", "//" collapsing),
+which this signer deliberately does not do: get-relative-normalized, get-relative-relative-normalized,
+get-slash-dot-slash-normalized, get-slash-normalized, get-slash-pointless-dot-normalized,
+get-slashes-normalized.

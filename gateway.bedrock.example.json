@@ -1,0 +1,19 @@
+{
+  "listen": ":8080",
+  "metrics_listen": ":9090",
+  "providers": [
+    {"name": "bedrock-us", "kind": "bedrock", "region": "us-east-1", "timeout_seconds": 60},
+    {"name": "bedrock-eu", "kind": "bedrock", "region": "eu-west-1", "timeout_seconds": 60},
+    {"name": "anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com", "api_key_env": "ANTHROPIC_API_KEY", "timeout_seconds": 60}
+  ],
+  "routes": {
+    "smart": {"targets": [
+      {"provider": "bedrock-us", "model": "anthropic.claude-3-5-sonnet-20240620-v1:0"},
+      {"provider": "bedrock-eu", "model": "anthropic.claude-3-5-sonnet-20240620-v1:0"},
+      {"provider": "anthropic", "model": "claude-sonnet-5-5"}
+    ]}
+  },
+  "keys": [
+    {"id": "internal-tools", "sha256": "replace-with-output-of-llm-gateway-new-key-111111111111111111111", "routes": ["*"], "rpm": 600, "tpm": 1000000}
+  ]
+}

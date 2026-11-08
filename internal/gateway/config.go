@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"slices"
+
+	"github.com/wshuv-o/llm-gateway/internal/aws/credentials"
 )
 
 type Config struct {
@@ -24,11 +26,14 @@ type Config struct {
 
 type ProviderConfig struct {
 	Name             string  `json:"name"`
-	Kind             string  `json:"kind"` // openai | anthropic
-	BaseURL          string  `json:"base_url"`
+	Kind             string  `json:"kind"`     // openai | anthropic | bedrock
+	BaseURL          string  `json:"base_url"` // bedrock: optional, defaults to the regional endpoint
 	APIKeyEnv        string  `json:"api_key_env"`
 	TimeoutSeconds   float64 `json:"timeout_seconds"` // whole response, or first chunk for streams
 	DefaultMaxTokens int     `json:"default_max_tokens"`
+	// Region is for bedrock only; it defaults to AWS_REGION / AWS_DEFAULT_REGION. Bedrock has no
+	// api_key_env: it signs with AWS credentials from the environment (keys or web identity).
+	Region string `json:"region"`
 }
 
 type RouteConfig struct {
@@ -112,8 +117,23 @@ func (c *Config) validate() error {
 			errs = append(errs, fmt.Errorf("provider name %q is empty or duplicated", p.Name))
 		}
 		names[p.Name] = true
-		if p.Kind != "openai" && p.Kind != "anthropic" {
-			errs = append(errs, fmt.Errorf("provider %s: kind must be openai or anthropic", p.Name))
+		if p.Kind != "openai" && p.Kind != "anthropic" && p.Kind != "bedrock" {
+			errs = append(errs, fmt.Errorf("provider %s: kind must be openai, anthropic or bedrock", p.Name))
+		}
+		if p.Kind == "bedrock" {
+			if p.Region == "" && credentials.Region() == "" {
+				errs = append(errs, fmt.Errorf("provider %s: region is not set (config \"region\" or AWS_REGION)", p.Name))
+			}
+			if p.APIKeyEnv != "" {
+				errs = append(errs, fmt.Errorf("provider %s: bedrock uses AWS credentials, not api_key_env", p.Name))
+			}
+			// Fail at startup, like a missing API key, rather than on the first request.
+			if _, err := credentials.FromEnvironment(nil); err != nil {
+				errs = append(errs, fmt.Errorf("provider %s: %w", p.Name, err))
+			}
+			if p.BaseURL == "" {
+				continue // the regional endpoint is derived from the region
+			}
 		}
 		if u, err := url.Parse(p.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			errs = append(errs, fmt.Errorf("provider %s: base_url must be an http(s) URL", p.Name))
