@@ -11,6 +11,8 @@ import (
 	"slices"
 
 	"github.com/wshuv-o/llm-gateway/internal/aws/credentials"
+	"github.com/wshuv-o/llm-gateway/internal/azure/entra"
+	"github.com/wshuv-o/llm-gateway/internal/provider"
 )
 
 type Config struct {
@@ -26,7 +28,7 @@ type Config struct {
 
 type ProviderConfig struct {
 	Name             string  `json:"name"`
-	Kind             string  `json:"kind"`     // openai | anthropic | bedrock
+	Kind             string  `json:"kind"`     // openai | anthropic | bedrock | azure
 	BaseURL          string  `json:"base_url"` // bedrock: optional, defaults to the regional endpoint
 	APIKeyEnv        string  `json:"api_key_env"`
 	TimeoutSeconds   float64 `json:"timeout_seconds"` // whole response, or first chunk for streams
@@ -34,6 +36,12 @@ type ProviderConfig struct {
 	// Region is for bedrock only; it defaults to AWS_REGION / AWS_DEFAULT_REGION. Bedrock has no
 	// api_key_env: it signs with AWS credentials from the environment (keys or web identity).
 	Region string `json:"region"`
+	// Azure only. APIVersion is "v1" (default: the /openai/v1 route) or a dated api-version such
+	// as "2024-10-21" (the /openai/deployments/{deployment} route). Auth is "api_key" (default,
+	// with api_key_env) or "entra" (Microsoft Entra ID tokens from managed identity, workload
+	// identity or a client secret; no key at all).
+	APIVersion string `json:"api_version"`
+	Auth       string `json:"auth"`
 }
 
 type RouteConfig struct {
@@ -117,8 +125,31 @@ func (c *Config) validate() error {
 			errs = append(errs, fmt.Errorf("provider name %q is empty or duplicated", p.Name))
 		}
 		names[p.Name] = true
-		if p.Kind != "openai" && p.Kind != "anthropic" && p.Kind != "bedrock" {
-			errs = append(errs, fmt.Errorf("provider %s: kind must be openai, anthropic or bedrock", p.Name))
+		if p.Kind != "openai" && p.Kind != "anthropic" && p.Kind != "bedrock" && p.Kind != "azure" {
+			errs = append(errs, fmt.Errorf("provider %s: kind must be openai, anthropic, bedrock or azure", p.Name))
+		}
+		if p.Kind != "azure" && (p.APIVersion != "" || p.Auth != "") {
+			errs = append(errs, fmt.Errorf("provider %s: api_version and auth are for azure providers only", p.Name))
+		}
+		if p.Kind == "azure" {
+			if p.APIVersion != "" && !provider.ValidAzureAPIVersion(p.APIVersion) {
+				errs = append(errs, fmt.Errorf("provider %s: api_version must be \"v1\" or a dated version like 2024-10-21", p.Name))
+			}
+			switch p.Auth {
+			case "", "api_key":
+				if p.APIKeyEnv == "" {
+					errs = append(errs, fmt.Errorf("provider %s: auth api_key needs api_key_env (or use \"auth\": \"entra\")", p.Name))
+				}
+			case "entra":
+				if p.APIKeyEnv != "" {
+					errs = append(errs, fmt.Errorf("provider %s: auth entra uses Microsoft Entra tokens, not api_key_env", p.Name))
+				}
+				if _, err := entra.FromEnvironment(nil, ""); err != nil {
+					errs = append(errs, fmt.Errorf("provider %s: %w", p.Name, err))
+				}
+			default:
+				errs = append(errs, fmt.Errorf("provider %s: auth must be api_key or entra", p.Name))
+			}
 		}
 		if p.Kind == "bedrock" {
 			if p.Region == "" && credentials.Region() == "" {

@@ -1,0 +1,19 @@
+{
+  "listen": ":8080",
+  "metrics_listen": ":9090",
+  "providers": [
+    {"name": "azure-sweden", "kind": "azure", "base_url": "https://llmgw-swc.openai.azure.com", "auth": "entra", "timeout_seconds": 60},
+    {"name": "azure-eastus2", "kind": "azure", "base_url": "https://llmgw-eus2.openai.azure.com", "auth": "entra", "api_version": "2024-10-21", "timeout_seconds": 60},
+    {"name": "openai", "kind": "openai", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY", "timeout_seconds": 60}
+  ],
+  "routes": {
+    "smart": {"targets": [
+      {"provider": "azure-sweden", "model": "gpt-4o-prod"},
+      {"provider": "azure-eastus2", "model": "gpt-4o-prod"},
+      {"provider": "openai", "model": "gpt-4o"}
+    ]}
+  },
+  "keys": [
+    {"id": "internal-tools", "sha256": "replace-with-output-of-llm-gateway-new-key-111111111111111111111", "routes": ["*"], "rpm": 600, "tpm": 1000000}
+  ]
+}

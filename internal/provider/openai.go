@@ -44,15 +44,20 @@ func (p *OpenAI) Complete(ctx context.Context, model string, req *api.ChatReques
 		return nil, err
 	}
 	defer resp.Body.Close()
-	out, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	return readCompletion(p.name, resp.Body)
+}
+
+// readCompletion reads an OpenAI-format chat.completion as is, and its usage for accounting.
+func readCompletion(name string, body io.Reader) (*Response, error) {
+	out, err := io.ReadAll(io.LimitReader(body, maxResponseBytes))
 	if err != nil {
-		return nil, &Error{Provider: p.name, Err: err}
+		return nil, &Error{Provider: name, Err: err}
 	}
 	var parsed struct {
 		Usage *api.Usage `json:"usage"`
 	}
 	if err := json.Unmarshal(out, &parsed); err != nil {
-		return nil, &Error{Provider: p.name, Status: http.StatusBadGateway, Message: "upstream returned invalid JSON"}
+		return nil, &Error{Provider: name, Status: http.StatusBadGateway, Message: "upstream returned invalid JSON"}
 	}
 	r := &Response{Body: out}
 	if parsed.Usage != nil {

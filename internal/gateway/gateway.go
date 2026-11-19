@@ -16,6 +16,7 @@ import (
 	"github.com/wshuv-o/llm-gateway/internal/api"
 	"github.com/wshuv-o/llm-gateway/internal/aws/credentials"
 	"github.com/wshuv-o/llm-gateway/internal/aws/sigv4"
+	"github.com/wshuv-o/llm-gateway/internal/azure/entra"
 	"github.com/wshuv-o/llm-gateway/internal/provider"
 )
 
@@ -75,6 +76,7 @@ func New(cfg *Config, log *slog.Logger) *Gateway {
 
 	byName := map[string]*upstream{}
 	var awsCreds credentials.Provider // one cache shared by every bedrock provider (one STS call, not one per region)
+	var azTokens entra.Source         // one token cache shared by every azure provider using entra (same scope)
 	for _, pc := range cfg.Providers {
 		apiKey := os.Getenv(pc.APIKeyEnv)
 		var p provider.Provider
@@ -93,6 +95,20 @@ func New(cfg *Config, log *slog.Logger) *Gateway {
 				region = credentials.Region()
 			}
 			p = provider.NewBedrock(pc.Name, pc.BaseURL, region, awsCreds, pc.DefaultMaxTokens, client)
+		case "azure":
+			var tokens entra.Source
+			if pc.Auth == "entra" {
+				if azTokens == nil {
+					if c, err := entra.FromEnvironment(client, ""); err == nil {
+						c.SetClock(clock)
+						azTokens = c
+					} else {
+						azTokens = failingTokens{err} // validate() reports this at startup; this is a fallback
+					}
+				}
+				tokens = azTokens
+			}
+			p = provider.NewAzure(pc.Name, pc.BaseURL, pc.APIVersion, apiKey, tokens, client)
 		default:
 			p = provider.NewOpenAI(pc.Name, pc.BaseURL, apiKey, client)
 		}
@@ -122,6 +138,11 @@ type failingCreds struct{ err error }
 func (f failingCreds) Retrieve(context.Context) (sigv4.Credentials, error) {
 	return sigv4.Credentials{}, f.err
 }
+
+// failingTokens is used when the environment has no usable Microsoft Entra credentials.
+type failingTokens struct{ err error }
+
+func (f failingTokens) Token(context.Context) (entra.Token, error) { return entra.Token{}, f.err }
 
 func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
