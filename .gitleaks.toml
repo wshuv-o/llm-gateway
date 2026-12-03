@@ -1,0 +1,15 @@
+# Default gitleaks rules, plus one exact-value exception.
+#
+# internal/aws/sigv4/testdata/aws-signing-test-suite is AWS's published SigV4 test suite
+# (from aws-c-auth). Its get-vanilla-with-session-token case uses a fixed, fake session token
+# that the generic-api-key rule flags. The suite's other credentials are AWS's documented example
+# keys (AKIDEXAMPLE / wJalrXUtnFEMI/...EXAMPLEKEY), which gitleaks already ignores.
+# Only that exact token is excused, so a real secret anywhere (including testdata) still fails.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake session token from AWS's public SigV4 test suite"
+regexes = [
+  '''^6e86291e8372ff2a2260956d9b8aae1d763fbf315fa00fa31553b73ebf194267$''',
+]
