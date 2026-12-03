@@ -253,7 +253,11 @@ func (g *Gateway) writeRouteError(w http.ResponseWriter, err error) int {
 		}
 		return fail(w, re.status, re.code, re.msg)
 	case errors.As(err, &pe) && !pe.Failover():
-		return fail(w, pe.Status, "upstream_rejected", pe.Message)
+		code := "upstream_rejected"
+		if pe.Code != "" {
+			code = pe.Code
+		}
+		return fail(w, pe.Status, code, pe.Message)
 	case errors.Is(err, context.Canceled):
 		return 499 // client closed the request; nobody is listening
 	}

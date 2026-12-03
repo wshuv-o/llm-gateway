@@ -47,6 +47,7 @@ type Error struct {
 	Provider   string
 	Status     int
 	Message    string
+	Code       string // machine-readable reason for the client, e.g. "content_filter"; empty: generic
 	RetryAfter time.Duration
 	Err        error
 }

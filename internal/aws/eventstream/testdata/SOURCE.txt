@@ -1,0 +1,4 @@
+encoded/ and decoded/ are copied unmodified from the event-stream test vectors in aws/aws-sdk-go-v2:
+https://github.com/aws/aws-sdk-go-v2/tree/4034d37dc13cbebdd8229f4c9ba704eeff69e168/aws/protocol/eventstream/testdata
+Licensed under the Apache License 2.0 (https://github.com/aws/aws-sdk-go-v2/blob/main/LICENSE.txt).
+encoded/positive/* must decode to decoded/positive/*; encoded/negative/* must be rejected.

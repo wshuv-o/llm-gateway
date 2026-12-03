@@ -1,3 +1,9 @@
 *.exe
 /llm-gateway
 gateway.json
+
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

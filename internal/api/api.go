@@ -10,6 +10,22 @@ import (
 type Message struct {
 	Role    string          `json:"role"`
 	Content json.RawMessage `json:"content"`
+	// Tool calling: an assistant message may carry the calls it made, and a "tool" message
+	// answers one of them by ID. Read only by adapters that translate tools (Bedrock), which
+	// decode ToolCalls into []ToolCall. It stays raw here so that a request the gateway merely
+	// forwards (OpenAI-compatible upstreams) is never rejected over the shape of this field.
+	ToolCalls  json.RawMessage `json:"tool_calls,omitempty"`
+	ToolCallID string          `json:"tool_call_id,omitempty"`
+}
+
+// ToolCall is one function call in OpenAI format. Arguments is a JSON object encoded as a string.
+type ToolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
 }
 
 type StreamOptions struct {

@@ -49,3 +49,19 @@ jobs:
             -d '{"model":"smart","messages":[{"role":"user","content":"hi"}]}' | grep -q "answer from backup"
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/v1/chat/completions -H 'Authorization: Bearer nope' -d '{}')" = "401"
           curl -sf localhost:9090/metrics | grep -q 'gateway_upstream_attempts_total{provider="primary",outcome="error"} 1'
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/azure
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - name: terraform test (mocked azurerm provider; no Azure credentials)
+        run: terraform test
